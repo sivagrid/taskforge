@@ -1,0 +1,55 @@
+version: '3.9'
+
+services:
+  api:
+    build: ./apps/api
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV:       production
+      MONGODB_URI:    mongodb://mongo:27017/taskforge
+      REDIS_URL:      redis://redis:6379
+      JWT_SECRET:     ${JWT_SECRET:-changeme-at-least-32-chars-long-secret}
+      REFRESH_SECRET: ${REFRESH_SECRET:-changeme-refresh-secret-32-chars-long}
+      ALLOWED_ORIGIN: http://localhost:4000
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build: ./apps/web
+    ports:
+      - "4000:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  mongo:
+    image: mongo:7
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout:  5s
+      retries:  5
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test:     ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout:  5s
+      retries:  5
+    restart: unless-stopped
+
+volumes:
+  mongo-data:
+  redis-data:
